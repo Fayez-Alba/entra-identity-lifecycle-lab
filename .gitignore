@@ -1,0 +1,37 @@
+# Exports and data dumps (may contain real UPNs, object IDs, tenant IDs)
+*.csv
+*.json
+*.xlsx
+*.xml
+exports/
+output/
+!docs/**/*.sample.csv
+
+# Secrets and credentials
+.env
+.env.*
+*.pfx
+*.pem
+*.key
+*.cer
+*.crt
+*secret*
+*token*
+*credential*
+appsettings*.json
+local.settings.json
+
+# Screenshots go through review first: keep raw ones out of git
+screenshots-raw/
+*.raw.png
+
+# PowerShell / editor noise
+*.ps1xml
+.vscode/
+.idea/
+*.log
+Thumbs.db
+.DS_Store
+
+notes/
+desktop.ini

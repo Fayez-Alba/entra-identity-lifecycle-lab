@@ -1,0 +1,7 @@
+"Name","UPN","Department","JobTitle","Manager","Groups"
+"Ashley Nas","ashleynas@<tenant>.onmicrosoft.com","Sales","Salesperson",,"SG-Sales"
+"Aston Lee","Astonlee@<tenant>.onmicrosoft.com","Marketing","Marketing associate ",,"SG-Marketing"
+"Brint Martin","brintmartin@<tenant>.onmicrosoft.com","IT","IT Technician",,"SG-IT-Admins"
+"Jody Stevan","jodystevan@<tenant>.onmicrosoft.com","Sales","Salesperson","Ashley Nas","SG-Sales"
+"John Black","johnblack@<tenant>.onmicrosoft.com","Marketing","Marketing associate ","Aston Lee","SG-Marketing"
+"Lary Boston","laryboston@<tenant>.onmicrosoft.com","IT","IT Technician","Brint Martin","SG-IT-Admins"
