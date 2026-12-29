@@ -41,6 +41,8 @@ I made six test users and three security groups. Each group works differently on
 
 ![SG-Marketing overview showing dynamic membership](docs/01-dynamic-group.png)
 
+*This is the rule I started with, and the one used in the mover test below. In Step 3 I changed it to [require an enabled account too](#getting-leavers-out-of-the-dynamic-group).*
+
 ### Mover test
 
 I moved one test user, Ashley Nas, from Sales to Marketing and back. The only thing I edited was the department. Entra updated SG-Marketing by itself, and the audit log shows each change.
@@ -177,6 +179,74 @@ App access:
 
 - The app has no automatic provisioning. If someone leaves, an account created inside the app would still be there.
 - If the department field is wrong, the access is wrong too.
+
+## Step 3 results
+
+So far this step covers leavers. The joiner script and access reviews are still to do.
+
+### Offboarding a leaver
+
+[`Disable-Leaver.ps1`](scripts/Disable-Leaver.ps1) takes one username and offboards that account. I ran each action by hand first, on a user called Test Leaver, then put them together in a script.
+
+| Order | What the script does | Why it's there |
+|-------|----------------------|----------------|
+| 1 | Checks that my admin role is active | If it isn't, the script stops before changing anything |
+| 2 | Shows the user's name and groups, and waits for `YES` | A typo in the username could offboard the wrong person |
+| 3 | Disables the account | Blocks new sign-ins |
+| 4 | Revokes sessions | Existing sessions can't be renewed |
+| 5 | Resets the password to a random one it never displays | If someone re-enables the account by mistake, the old password won't work |
+| 6 | Removes assigned groups and lists the dynamic ones as skipped | Members of a dynamic group can't be removed by hand |
+| 7 | Reads the account back from Entra and prints its state | Shows what actually changed |
+
+Cutting access comes before the group cleanup on purpose. If the script fails partway through the groups, the person is already locked out.
+
+After I disabled the account by hand, I tried to sign in as Test Leaver. It was refused, and the sign-in log gave [error 50057, account disabled](docs/19-leaver-signin-blocked.png).
+
+### Why the script checks my role first
+
+During the manual test, removing SG-Sales failed with a 403. The account was already disabled by then and the password was reset, but the group was still there. My PIM activation had probably run out, though I didn't confirm that. I reconnected and the removal worked.
+
+That's why the role check is the first thing the script does. I tested it with the role off and it stopped, then activated the role and it passed.
+
+### Running it with less access
+
+| Run (Dec 28) | Role | Result |
+|--------------|------|--------|
+| First, answered with Enter | Global Administrator | Cancelled, nothing changed |
+| 12:26 PM | Global Administrator | All steps finished |
+| 1:14 PM | User Administrator, with Global Administrator off | All steps finished |
+
+Global Administrator was far more than this job needs. I made Lab Admin eligible for User Administrator in PIM, changed the check in the script, re-enabled Test Leaver, put them back in SG-Sales and ran it again. The version in this repo asks for User Administrator.
+
+![Output of the 1:14 PM run: account disabled, SG-Sales removed, SG-Marketing skipped as dynamic](docs/18-leaver-script-run.png)
+
+SG-Marketing is still listed under "Groups left" in that output. The script can't remove it, so Entra has to.
+
+### Getting leavers out of the dynamic group
+
+At first Entra wouldn't have removed it. The SG-Marketing rule only looked at the department, so a disabled user in Marketing stayed a member. I changed [the rule](docs/20-dynamic-rule-enabled.png) to require an enabled account as well:
+
+```
+(user.department -eq "Marketing") and (user.accountEnabled -eq true)
+```
+
+| What I changed | What Entra did | Time it took |
+|----------------|----------------|--------------|
+| Saved the new rule, with Test Leaver already disabled | Removed them from SG-Marketing | 1 hour 49 minutes |
+| Re-enabled the account | Added them back | About 2 minutes |
+| Disabled it with the script (12:26 PM run) | [Removed them again](docs/21-leaver-auto-removed.png) | About 1 minute |
+
+I timed each of these once, so they aren't typical speeds. A leaver can stay in a dynamic group for a while after the script finishes, and someone should check that they've gone.
+
+### Known limits
+
+- I've only tested it on one ordinary user.
+- User Administrator can't reset passwords for highly privileged admins, or for members of a role-assignable group like SG-IT-Admins. Offboarding an admin needs a stronger role and its own process.
+- It doesn't look for admin roles, groups the person owns, or access assigned to them directly.
+- Access tokens that were already issued [can keep working until they expire](https://learn.microsoft.com/en-us/entra/identity/users/users-revoke-access), usually after about an hour. Some apps also keep their own sessions, which Entra can't end.
+- The person's registered devices aren't disabled. Microsoft includes that in its own steps.
+- The role check only runs at the start. If the role expires mid-run, the script can still stop halfway.
+- It doesn't save a log. The only records are what's on screen and the Entra audit log.
 
 ## Issues I hit and how I fixed them
 
